@@ -73,7 +73,7 @@ export default function PolicySettings({
         {!policy.isPreemptive && (
           <label
             className={styles.toggle}
-            title="Return control to the scheduler when the running process blocks for I/O."
+            title="Allow the running process to overlap with other processes when blocked."
           >
             <input
               type="checkbox"
@@ -82,7 +82,7 @@ export default function PolicySettings({
                 onReturnControlOnBlockChange(event.target.checked)
               }
             />
-            Return on block
+            Allow overlap
           </label>
         )}
         <div className={styles.actions}>
