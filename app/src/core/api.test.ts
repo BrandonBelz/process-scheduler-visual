@@ -104,12 +104,12 @@ describe("runSimulations", () => {
     const handoffInstance = {
       ...fifoPolicy,
       id: 45,
-      returnControlOnBlock: true,
+      config: { allowOverlap: true },
     };
     const retainOwnershipInstance = {
       ...fifoPolicy,
       id: 46,
-      returnControlOnBlock: false,
+      config: { allowOverlap: false },
     };
 
     const results = runSimulations(programs, [
@@ -198,10 +198,9 @@ describe("runSimulations", () => {
       name: "TestStandard",
       description: "Inspects StandardProcessDto snapshots",
       isPreemptive: false,
-      returnControlOnBlock: true,
       canTellTheFuture: false,
       initialState: () => undefined,
-      config: {},
+      config: { allowOverlap: true },
       getConfigFields: () => [],
       scheduler: (processes, state) => {
         receivedSnapshots.push([...processes]);
@@ -282,10 +281,9 @@ describe("runSimulations", () => {
       name: "TestFuture",
       description: "Inspects FutureTellingProcessDto snapshots",
       isPreemptive: false,
-      returnControlOnBlock: true,
       canTellTheFuture: true,
       initialState: () => undefined,
-      config: {},
+      config: { allowOverlap: true },
       getConfigFields: () => [],
       scheduler: (processes, state, _config, context) => {
         recordedTicks.push({
@@ -375,9 +373,8 @@ describe("runSimulations", () => {
       name: "TestFuturePrecedence",
       description: "Checks burst calculation when executionTime < interval",
       isPreemptive: false,
-      returnControlOnBlock: true,
       canTellTheFuture: true,
-      config: {},
+      config: { allowOverlap: true },
       getConfigFields: () => [],
       initialState: () => undefined,
       scheduler: (processes, state) => {
@@ -1004,8 +1001,24 @@ describe("describePolicy", () => {
     );
   });
 
-  it("should use the bare name for a policy without config fields", () => {
-    expect(describePolicy(fifoPolicyFactory(), {})).toBe("FIFO");
+  it("should use the bare name when no setting needs naming", () => {
+    expect(describePolicy(stcfPolicyFactory(), {})).toBe("STCF");
+    expect(describePolicy(fifoPolicyFactory(), { allowOverlap: true })).toBe(
+      "FIFO",
+    );
+  });
+
+  it("should show an optional number switched off as off", () => {
+    expect(
+      describePolicy(mlfqPolicyFactory(), {
+        numberOfQueues: 3,
+        timeSlice: 2,
+        allotmentPerProcess: undefined,
+        priorityBoostInterval: 20,
+      }),
+    ).toBe(
+      "Multi-Level Feedback Queue (Queues: 3, Slice: 2, Allotment: off, Boost interval: 20)",
+    );
   });
 
   it("should accept a different display name", () => {
@@ -1043,14 +1056,14 @@ describe("labelPolicyInstances", () => {
     ]);
   });
 
-  it("should name a non-preemptive instance that keeps the CPU when blocked", () => {
+  it("should name a toggle only while it is off", () => {
     const fifo = fifoPolicyFactory();
     expect(
       labelPolicyInstances([
-        makePolicyInstance(fifo, 0, {}, true),
-        makePolicyInstance(fifo, 1, {}, false),
+        makePolicyInstance(fifo, 0, { allowOverlap: true }),
+        makePolicyInstance(fifo, 1, { allowOverlap: false }),
       ]),
-    ).toEqual(["FIFO #1", "FIFO #2 (Keeps CPU when blocked)"]);
+    ).toEqual(["FIFO #1", "FIFO #2 (No overlap)"]);
   });
 });
 
@@ -1178,5 +1191,94 @@ describe("integration with MLFQ", () => {
     expect(process2.stateHistory[3]).toBe(ProcessState.READY);
     expect(process1.stateHistory.at(-1)).toBe(ProcessState.COMPLETED);
     expect(process2.stateHistory.at(-1)).toBe(ProcessState.COMPLETED);
+  });
+
+  it("should demote after a whole time slice when allotment is off (rule 4a)", () => {
+    const policy: PolicyInstance = {
+      ...mlfqPolicyFactory({ numberOfQueues: 2, timeSlice: 1 }),
+      id: 9,
+    };
+
+    const results = runSimulations(
+      [
+        { id: 1, executionTime: 4, arrivalTime: 0 },
+        { id: 2, executionTime: 4, arrivalTime: 0 },
+        { id: 3, executionTime: 1, arrivalTime: 3 },
+      ],
+      [policy],
+    );
+    const [, , process3] = results[policy.id].processes;
+    logSimulationTimeline(
+      "MLFQ Slice Demotion Without Allotment",
+      results[policy.id].processes,
+    );
+
+    // Processes 1 and 2 used whole slices and moved down, so the newcomer
+    // runs as soon as it arrives instead of waiting its turn behind them.
+    expect(process3.stateHistory[3]).toBe(ProcessState.RUNNING);
+  });
+
+  it("should keep priority for a process that blocks before its slice ends (rule 4b)", () => {
+    const policy: PolicyInstance = {
+      ...mlfqPolicyFactory({ numberOfQueues: 2, timeSlice: 3 }),
+      id: 10,
+    };
+
+    const results = runSimulations(
+      [
+        {
+          id: 1,
+          executionTime: 4,
+          arrivalTime: 0,
+          ioSetting: { interval: 1, length: 1 },
+        },
+        { id: 2, executionTime: 6, arrivalTime: 0 },
+      ],
+      [policy],
+    );
+    logSimulationTimeline(
+      "MLFQ Priority Kept on Early Block",
+      results[policy.id].processes,
+    );
+
+    const finalState = results[policy.id].policyStateHistory!.at(-1) as {
+      processStates: Record<number, { priority: number }>;
+    };
+    expect(finalState.processStates[1].priority).toBe(1);
+    expect(finalState.processStates[2].priority).toBe(0);
+  });
+
+  it("should never boost priorities when the boost interval is off", () => {
+    const policy: PolicyInstance = {
+      ...mlfqPolicyFactory({
+        numberOfQueues: 2,
+        timeSlice: 1,
+        allotmentPerProcess: 1,
+      }),
+      id: 11,
+    };
+
+    const results = runSimulations(
+      [
+        { id: 1, executionTime: 6, arrivalTime: 0 },
+        { id: 2, executionTime: 6, arrivalTime: 0 },
+      ],
+      [policy],
+    );
+    const lowestPriorities = results[policy.id]
+      .policyStateHistory!.slice(3)
+      .map(
+        (snapshot) =>
+          (
+            snapshot as {
+              processStates: Record<number, { priority: number }>;
+            }
+          ).processStates,
+      );
+
+    lowestPriorities.forEach((processStates) => {
+      expect(processStates[1].priority).toBe(0);
+      expect(processStates[2].priority).toBe(0);
+    });
   });
 });

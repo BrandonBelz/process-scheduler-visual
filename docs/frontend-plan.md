@@ -38,13 +38,21 @@ in API order, joined by program ID. Calculation rules stay in core.
   each with its own policy and settings. Users can add, reorder, and remove
   them; Add suggests a policy not yet in the list. Instance IDs follow list
   position when the run starts, and React keys are separate stable IDs, as with
-  programs. The prefilled example runs FIFO and Round Robin. Each
-  non-preemptive instance has its own "Return control when a process blocks"
-  setting, which resets to the policy's default when the policy changes; when
-  off, its label adds "Keeps CPU when blocked".
+  programs. The prefilled example runs FIFO and Round Robin. Settings reset to
+  the policy's defaults when the policy changes.
+- **Config fields:** each policy declares its settings through
+  `getConfigFields()` as one of two kinds. A `number` field is a whole number
+  with limits; marked `optional`, it gets an on/off switch, and while off its
+  input keeps its text but is disabled, skips validation, and leaves the value
+  `undefined` in the config (MLFQ's allotment and boost interval). A `toggle`
+  field is an on/off switch stored as a boolean, such as "Allow overlap"
+  (`allowOverlap`), which every non-preemptive policy declares. Both kinds of
+  switch use the shared `Toggle` component.
 - **Labels:** `numberPolicyNames` in core numbers policies that appear more than
   once, in list order, and `labelPolicyInstances` adds their settings, for
-  example `Round Robin #2 (Time slice: 5)` (FR-026). The configuration view
+  example `Round Robin #2 (Time slice: 5)` (FR-026). A number switched off reads
+  `Allotment: off`; a toggle is named only while off, by its `offLabel`, as in
+  `FIFO (No overlap)`. The configuration view
   shows the numbered names, since the settings are visible beside them.
 - **Validation:** `validateWorkload` takes a `policies` list and returns
   `policyConfigs` and per-instance errors, index-aligned with the input, plus a
@@ -86,14 +94,14 @@ compact summary.
 
 ## Where things live
 
-| Path                          | Contents                                                                                                                               |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/validation.ts`          | Input limits and `validateWorkload`                                                                                                    |
-| `workloadDraft.ts`            | Form state types, the prefilled example, config field labels                                                                           |
-| `views/ConfigurationView.tsx` | Policy and program editing, Run                                                                                                        |
-| `core/cpuTimeline.ts`         | `summarizeCpuCycles`, the per-cycle summary for the overview                                                                           |
-| `views/SimulationView.tsx`    | Overview, detail, and comparison for a finished run                                                                                    |
-| `components/`                 | `PolicySettings`, `PolicyTags`, `ProgramEditor`, `NumberField`, `PolicyOverview`, `ProcessTimeline`, `ResultsTable`, `ComparisonTable` |
+| Path                          | Contents                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core/validation.ts`          | Input limits and `validateWorkload`                                                                                                              |
+| `workloadDraft.ts`            | Form state types, the prefilled example, config field labels                                                                                     |
+| `views/ConfigurationView.tsx` | Policy and program editing, Run                                                                                                                  |
+| `core/cpuTimeline.ts`         | `summarizeCpuCycles`, the per-cycle summary for the overview                                                                                     |
+| `views/SimulationView.tsx`    | Overview, detail, and comparison for a finished run                                                                                              |
+| `components/`                 | `PolicySettings`, `PolicyTags`, `ProgramEditor`, `NumberField`, `Toggle`, `PolicyOverview`, `ProcessTimeline`, `ResultsTable`, `ComparisonTable` |
 
 ## Testing
 

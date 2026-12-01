@@ -38,12 +38,7 @@ function App() {
     const instances = workload.policies.map((draft, index) => {
       const policy = findPolicy(draft.policyName);
       const config = { ...policy.config, ...validation.policyConfigs[index] };
-      return makePolicyInstance(
-        policy,
-        index,
-        config,
-        draft.returnControlOnBlock,
-      );
+      return makePolicyInstance(policy, index, config);
     });
     const titles = labelPolicyInstances(instances);
 

@@ -1,6 +1,7 @@
 import type Policy from "../types/policy";
 import type { SchedulerContext, SchedulerDecision } from "../types/policy";
 import type { StandardProcessDto } from "../types/processDto";
+import { allowOverlapField } from "./allowOverlap";
 
 interface FifoState {
   queue: number[];
@@ -50,10 +51,9 @@ export default function fifoPolicyFactory(): Policy<FifoState> {
     description:
       "First In, First Out (FIFO) is the most basic algorithm. It runs processes to completion in the order that they arrive.",
     isPreemptive: false,
-    returnControlOnBlock: true,
     canTellTheFuture: false,
-    config: {},
-    getConfigFields: () => [],
+    config: { allowOverlap: true },
+    getConfigFields: () => [allowOverlapField],
     initialState: initialFifoState,
     snapshotState: snapshotFifoState,
     scheduler: fifo_scheduler,

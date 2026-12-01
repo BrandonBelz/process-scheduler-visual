@@ -28,13 +28,9 @@
   font-size: 14px;
 }
 
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  /* Lines the checkbox up with the inputs beside it. */
+/* Lines a standalone switch up with the inputs beside it. */
+.toggleField {
   margin-top: 26px;
-  font-size: 14px;
 }
 
 .actions {

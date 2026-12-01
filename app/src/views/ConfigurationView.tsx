@@ -98,10 +98,10 @@ export default function ConfigurationView({
                   policies={POLICIES}
                   policy={policy}
                   config={draft.config}
+                  enabled={draft.enabled}
                   errors={errors?.policies[index] ?? {}}
                   canMoveUp={index > 0}
                   canMoveDown={index < policies.length - 1}
-                  returnControlOnBlock={draft.returnControlOnBlock}
                   onSelect={(policyName) =>
                     setPolicies(
                       updateItem(
@@ -118,9 +118,11 @@ export default function ConfigurationView({
                       }),
                     )
                   }
-                  onReturnControlOnBlockChange={(returnControlOnBlock) =>
+                  onEnabledChange={(field, enabled) =>
                     setPolicies(
-                      updateItem(policies, draft.key, { returnControlOnBlock }),
+                      updateItem(policies, draft.key, {
+                        enabled: { ...draft.enabled, [field]: enabled },
+                      }),
                     )
                   }
                   onMove={(offset) =>

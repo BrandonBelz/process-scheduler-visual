@@ -6,6 +6,12 @@
 
   input {
     width: 6rem;
+
+    /* A switched-off field keeps its value but reads as inactive. */
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
   }
 }
 

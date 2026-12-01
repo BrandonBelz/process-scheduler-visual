@@ -10,6 +10,7 @@ import {
 
 const validProgram: ProgramInput = { executionTime: "3", arrivalTime: "0" };
 const timeSliceField: ConfigField = {
+  kind: "number",
   key: "timeSlice",
   label: "Time slice",
   description:
@@ -17,7 +18,7 @@ const timeSliceField: ConfigField = {
   min: 1,
   max: 20,
 };
-const fifoInput: PolicyInput = { configFields: [], config: {} };
+const fifoInput: PolicyInput = { configFields: [], config: {}, enabled: {} };
 
 describe("parseWholeNumber", () => {
   const range = { min: 1, max: 20 };
@@ -70,7 +71,11 @@ describe("validateWorkload", () => {
       ],
       policies: [
         fifoInput,
-        { configFields: [timeSliceField], config: { timeSlice: "2" } },
+        {
+          configFields: [timeSliceField],
+          config: { timeSlice: "2" },
+          enabled: {},
+        },
       ],
     });
 
@@ -178,9 +183,14 @@ describe("validateWorkload", () => {
         {
           configFields: [timeSliceField, quantumField],
           config: { timeSlice: "21", unknownField: "x" },
+          enabled: {},
         },
         fifoInput,
-        { configFields: [timeSliceField], config: { timeSlice: "abc" } },
+        {
+          configFields: [timeSliceField],
+          config: { timeSlice: "abc" },
+          enabled: {},
+        },
       ],
     });
 
@@ -197,10 +207,83 @@ describe("validateWorkload", () => {
     }
   });
 
+  it("should leave optional fields undefined, and unchecked, while off", () => {
+    const optionalField: ConfigField = { ...timeSliceField, optional: true };
+    const result = validateWorkload({
+      programs: [validProgram],
+      policies: [
+        {
+          configFields: [optionalField],
+          config: { timeSlice: "abc" },
+          enabled: { timeSlice: false },
+        },
+        {
+          configFields: [optionalField],
+          config: { timeSlice: "5" },
+          enabled: { timeSlice: true },
+        },
+      ],
+    });
+
+    expect(result).toMatchObject({
+      valid: true,
+      policyConfigs: [{ timeSlice: undefined }, { timeSlice: 5 }],
+    });
+    // The key is present, so merging it over the policy's defaults switches the default off.
+    if (result.valid)
+      expect(result.policyConfigs[0]).toHaveProperty("timeSlice");
+  });
+
+  it("should check optional fields while on", () => {
+    const optionalField: ConfigField = { ...timeSliceField, optional: true };
+    const result = validateWorkload({
+      programs: [validProgram],
+      policies: [
+        {
+          configFields: [optionalField],
+          config: { timeSlice: "" },
+          enabled: { timeSlice: true },
+        },
+      ],
+    });
+
+    expect(result.valid).toBe(false);
+    if (!result.valid) {
+      expect(result.errors.policies).toEqual([{ timeSlice: "Required." }]);
+    }
+  });
+
+  it("should pass toggles through as booleans", () => {
+    const toggleField: ConfigField = {
+      kind: "toggle",
+      key: "allowOverlap",
+      label: "Allow overlap",
+      description: "",
+      offLabel: "No overlap",
+    };
+    const result = validateWorkload({
+      programs: [validProgram],
+      policies: [
+        {
+          configFields: [toggleField],
+          config: {},
+          enabled: { allowOverlap: true },
+        },
+        { configFields: [toggleField], config: {}, enabled: {} },
+      ],
+    });
+
+    expect(result).toMatchObject({
+      valid: true,
+      policyConfigs: [{ allowOverlap: true }, { allowOverlap: false }],
+    });
+  });
+
   it("should keep identical policy instances separate", () => {
     const roundRobinInput: PolicyInput = {
       configFields: [timeSliceField],
       config: { timeSlice: "2" },
+      enabled: {},
     };
     const result = validateWorkload({
       programs: [validProgram],
@@ -219,14 +302,30 @@ describe("validateWorkload", () => {
 });
 
 describe("policy config fields", () => {
-  it("should report only fields whose config defaults are within their limits", () => {
+  it("should report only fields whose config defaults are valid", () => {
     getPolicies().forEach((policy) => {
-      policy.getConfigFields().forEach(({ key, min, max }) => {
-        expect(policy.config).toHaveProperty(key);
-        expect(policy.config[key]).toBeGreaterThanOrEqual(min);
-        expect(policy.config[key]).toBeLessThanOrEqual(max);
+      policy.getConfigFields().forEach((field) => {
+        expect(policy.config).toHaveProperty(field.key);
+        const value = policy.config[field.key];
+        if (field.kind === "toggle") {
+          expect(typeof value).toBe("boolean");
+        } else if (!(field.optional && value === undefined)) {
+          expect(value).toBeGreaterThanOrEqual(field.min);
+          expect(value).toBeLessThanOrEqual(field.max);
+        }
       });
     });
+  });
+
+  it("should let every non-preemptive policy toggle overlap", () => {
+    getPolicies()
+      .filter((policy) => !policy.isPreemptive)
+      .forEach((policy) => {
+        expect(
+          policy.getConfigFields().find(({ key }) => key === "allowOverlap")
+            ?.kind,
+        ).toBe("toggle");
+      });
   });
 
   it("should expose a time slice config field for Round Robin", () => {
@@ -244,7 +343,15 @@ describe("policy config fields", () => {
       .flatMap((policy) => policy.getConfigFields())
       .map(({ key, label, description }) => ({ key, label, description }));
 
+    const allowOverlap = {
+      key: "allowOverlap",
+      label: "Allow overlap",
+      description:
+        "Allow the running process to overlap with other processes when blocked.",
+    };
     expect(fields).toEqual([
+      allowOverlap,
+      allowOverlap,
       {
         key: "timeSlice",
         label: "Slice",
@@ -267,13 +374,13 @@ describe("policy config fields", () => {
         key: "allotmentPerProcess",
         label: "Allotment",
         description:
-          "Maximum number of CPU cycles a process may receive at its current priority before it moves to a lower-priority queue.",
+          "Maximum number of CPU cycles a process may receive at its current priority before it moves to a lower-priority queue. When off, a process moves down after using a whole time slice and keeps its priority if it gives up the CPU first.",
       },
       {
         key: "priorityBoostInterval",
         label: "Boost interval",
         description:
-          "Number of simulation cycles between priority boosts that return processes to the highest-priority queue.",
+          "Number of simulation cycles between priority boosts that return processes to the highest-priority queue. When off, priorities are never boosted.",
       },
     ]);
   });

@@ -12,17 +12,35 @@ export interface SchedulerContext {
   runningProcessId?: number;
 }
 
-/** A user-editable whole-number setting in a policy's config. */
-export interface ConfigField {
+interface BaseConfigField {
   /** Key of the setting in the policy's config. */
   key: string;
   /** Display name shown in the UI. */
   label: string;
   /** Additional detail shown when the field label is hovered. */
   description: string;
+}
+
+/** A user-editable whole-number setting in a policy's config. */
+export interface NumberConfigField extends BaseConfigField {
+  kind: "number";
   min: number;
   max: number;
+  /** When true, the user can switch the setting off, leaving it undefined in the config. */
+  optional?: boolean;
 }
+
+/** A user-editable on/off setting, stored as a boolean in the policy's config. */
+export interface ToggleConfigField extends BaseConfigField {
+  kind: "toggle";
+  /** Names the setting in policy titles while it is off, e.g. "No overlap"; titles omit it while on. */
+  offLabel: string;
+}
+
+export type ConfigField = NumberConfigField | ToggleConfigField;
+
+/** A config value as the user set it; undefined for an optional number switched off. */
+export type ConfigValue = number | boolean | undefined;
 
 interface BasePolicy<TState = any, TConfig = any> {
   name: string;
@@ -44,7 +62,12 @@ interface PreemptivePolicyFields {
 
 interface NonPreemptivePolicyFields {
   isPreemptive: false;
-  returnControlOnBlock: boolean;
+  /**
+   * `allowOverlap` lets another process run while the running process is
+   * blocked; when false, the CPU idles until the blocked process returns.
+   * Preemptive policies always allow overlap.
+   */
+  config: { allowOverlap: boolean };
 }
 
 interface StandardScheduler<TState, TConfig> {
