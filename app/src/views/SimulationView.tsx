@@ -61,19 +61,23 @@ export default function SimulationView({ run, onBack }: SimulationViewProps) {
           {processCount} {processCount === 1 ? "process" : "processes"} under{" "}
           {policyCount} {policyCount === 1 ? "policy" : "policies"}
         </p>
-        <div className={styles.tabs} role="group" aria-label="View">
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={styles.tab}
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {/* A single policy's results already show below its timeline, so
+            there is nothing to compare and no other view to switch to. */}
+        {policyCount > 1 && (
+          <div className={styles.tabs} role="group" aria-label="View">
+            {TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.tab}
+                aria-pressed={tab === id}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {tab === "comparison" ? (
