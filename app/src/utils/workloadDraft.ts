@@ -18,9 +18,10 @@ export interface ProgramDraft {
 export interface PolicyDraft {
   key: string;
   policyName: string;
+  /** Text of each number field. */
   config: Record<string, string>;
-  /** Only used by non-preemptive policies; preemptive ones always return control. */
-  returnControlOnBlock: boolean;
+  /** Whether each toggle, or optional number field, is switched on. */
+  enabled: Record<string, boolean>;
 }
 
 export interface WorkloadDraft {
@@ -50,24 +51,22 @@ export function findPolicy(name: string): Policy {
   return getPolicy(name) ?? POLICIES[0];
 }
 
-// Starts a policy's editable fields from its core defaults.
-export function defaultPolicyConfig(policy: Policy): Record<string, string> {
-  return Object.fromEntries(
-    policy
-      .getConfigFields()
-      .map(({ key }) => [key, String(policy.config[key])]),
-  );
-}
-
-// The editable settings a newly chosen policy starts with.
+// The editable settings a newly chosen policy starts with, from its core defaults.
 export function defaultPolicySettings(
   policy: Policy,
 ): Omit<PolicyDraft, "key"> {
-  return {
-    policyName: policy.name,
-    config: defaultPolicyConfig(policy),
-    returnControlOnBlock: policy.isPreemptive || policy.returnControlOnBlock,
-  };
+  const config: Record<string, string> = {};
+  const enabled: Record<string, boolean> = {};
+  policy.getConfigFields().forEach((field) => {
+    const value = policy.config[field.key];
+    if (field.kind === "toggle") {
+      enabled[field.key] = value === true;
+      return;
+    }
+    config[field.key] = value === undefined ? "" : String(value);
+    if (field.optional) enabled[field.key] = value !== undefined;
+  });
+  return { policyName: policy.name, config, enabled };
 }
 
 export function createPolicyDraft(policy: Policy): PolicyDraft {
@@ -101,6 +100,7 @@ export function toWorkloadInput(draft: WorkloadDraft): WorkloadInput {
     policies: draft.policies.map((policy) => ({
       configFields: findPolicy(policy.policyName).getConfigFields(),
       config: policy.config,
+      enabled: policy.enabled,
     })),
   };
 }

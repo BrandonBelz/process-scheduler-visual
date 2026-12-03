@@ -3,6 +3,7 @@ import type Policy from "../core/types/policy";
 import type { PolicyErrors } from "../core/validation";
 import NumberField from "./NumberField";
 import PolicyTags from "./PolicyTags";
+import Toggle from "./Toggle";
 import styles from "./PolicySettings.module.css";
 
 interface PolicySettingsProps {
@@ -10,13 +11,13 @@ interface PolicySettingsProps {
   policies: Policy[];
   policy: Policy;
   config: Record<string, string>;
+  enabled: Record<string, boolean>;
   errors: PolicyErrors;
-  returnControlOnBlock: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onSelect: (policyName: string) => void;
   onConfigChange: (field: string, value: string) => void;
-  onReturnControlOnBlockChange: (value: boolean) => void;
+  onEnabledChange: (field: string, enabled: boolean) => void;
   onMove: (offset: -1 | 1) => void;
   onRemove: () => void;
 }
@@ -27,13 +28,13 @@ export default function PolicySettings({
   policies,
   policy,
   config,
+  enabled,
   errors,
-  returnControlOnBlock,
   canMoveUp,
   canMoveDown,
   onSelect,
   onConfigChange,
-  onReturnControlOnBlockChange,
+  onEnabledChange,
   onMove,
   onRemove,
 }: PolicySettingsProps) {
@@ -57,34 +58,37 @@ export default function PolicySettings({
             ))}
           </select>
         </div>
-        {policy
-          .getConfigFields()
-          .map(({ key, label, description, min, max }) => (
+        {policy.getConfigFields().map((field) => {
+          const { key, label, description } = field;
+          const isEnabled = enabled[key] ?? false;
+          const setEnabled = (value: boolean) => onEnabledChange(key, value);
+
+          return field.kind === "toggle" ? (
+            <div key={key} className={styles.toggleField}>
+              <Toggle
+                label={label}
+                description={description}
+                checked={isEnabled}
+                onChange={setEnabled}
+              />
+            </div>
+          ) : (
             <NumberField
               key={key}
               label={label}
               description={description}
               value={config[key] ?? ""}
-              range={{ min, max }}
+              range={{ min: field.min, max: field.max }}
               error={errors[key]}
               onChange={(value) => onConfigChange(key, value)}
-            />
-          ))}
-        {!policy.isPreemptive && (
-          <label
-            className={styles.toggle}
-            title="Allow the running process to overlap with other processes when blocked."
-          >
-            <input
-              type="checkbox"
-              checked={returnControlOnBlock}
-              onChange={(event) =>
-                onReturnControlOnBlockChange(event.target.checked)
+              toggle={
+                field.optional
+                  ? { enabled: isEnabled, onChange: setEnabled }
+                  : undefined
               }
             />
-            Allow overlap
-          </label>
-        )}
+          );
+        })}
         <div className={styles.actions}>
           <button
             type="button"

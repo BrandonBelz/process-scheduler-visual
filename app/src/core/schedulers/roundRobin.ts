@@ -99,6 +99,7 @@ export default function roundRobinPolicyFactory(
     config: config,
     getConfigFields: () => [
       {
+        kind: "number",
         key: "timeSlice",
         label: "Slice",
         description:

@@ -1,4 +1,4 @@
-import type { ConfigField } from "./types/policy";
+import type { ConfigField, ConfigValue } from "./types/policy";
 import type Program from "./types/program";
 
 export interface NumberRange {
@@ -30,9 +30,12 @@ export type ProgramErrors = Partial<Record<ProgramField, string>>;
 
 /** Raw user input for one policy instance's settings. */
 export interface PolicyInput {
-  /** The policy's fields, which `config` is checked against. */
+  /** The policy's fields, which `config` and `enabled` are checked against. */
   configFields: ConfigField[];
+  /** Text of each number field. */
   config: Record<string, string>;
+  /** Whether each toggle, or optional number field, is switched on; missing means off. */
+  enabled: Record<string, boolean>;
 }
 
 export interface WorkloadInput {
@@ -56,8 +59,12 @@ export type WorkloadValidation =
   | {
       valid: true;
       programs: Program[];
-      /** Index-aligned with the input policies. */
-      policyConfigs: Record<string, number>[];
+      /**
+       * Index-aligned with the input policies. Every declared field has a key,
+       * so an optional field switched off is an explicit `undefined` that
+       * overrides the policy's default when merged into its config.
+       */
+      policyConfigs: Record<string, ConfigValue>[];
     }
   | { valid: false; errors: WorkloadErrors };
 
@@ -148,8 +155,18 @@ export function validateWorkload(input: WorkloadInput): WorkloadValidation {
 
   const policyConfigs = input.policies.map((policyInput) => {
     const policyErrors: PolicyErrors = {};
-    const config: Record<string, number> = {};
+    const config: Record<string, ConfigValue> = {};
     policyInput.configFields.forEach((field) => {
+      const enabled = policyInput.enabled[field.key] ?? false;
+      if (field.kind === "toggle") {
+        config[field.key] = enabled;
+        return;
+      }
+      // Like disabled I/O fields, a switched-off number is never checked.
+      if (field.optional && !enabled) {
+        config[field.key] = undefined;
+        return;
+      }
       const parsed = parseWholeNumber(
         policyInput.config[field.key] ?? "",
         field,

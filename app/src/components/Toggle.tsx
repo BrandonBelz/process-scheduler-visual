@@ -1,0 +1,28 @@
+import type { ReactNode } from "react";
+import styles from "./Toggle.module.css";
+
+interface ToggleProps {
+  label: ReactNode;
+  description?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+// A labeled checkbox for any on/off setting, so every switch looks and reads the same.
+export default function Toggle({
+  label,
+  description,
+  checked,
+  onChange,
+}: ToggleProps) {
+  return (
+    <label className={styles.toggle} title={description}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      {label}
+    </label>
+  );
+}

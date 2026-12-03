@@ -1,6 +1,6 @@
 import type Policy from "./types/policy";
 import type { PolicyInstance } from "./types/policy";
-import type { SchedulerContext } from "./types/policy";
+import type { ConfigValue, SchedulerContext } from "./types/policy";
 import type Program from "./types/program";
 import type Process from "./types/process";
 import { ProcessState } from "./types/processState";
@@ -109,7 +109,7 @@ function selectProcessIndex<TState>(
 ): SelectionResult<TState> {
   const retainsBlockedOwnership =
     !policy.isPreemptive &&
-    !policy.returnControlOnBlock &&
+    !policy.config.allowOverlap &&
     state.runningIndex !== undefined &&
     state.processes[state.runningIndex].blockedTicksRemaining > 0;
 
@@ -190,7 +190,7 @@ function advanceProcess(
   selectedIndex: number | undefined,
   state: SimulationState,
   tick: number,
-  returnControlOnBlock: boolean,
+  allowOverlap: boolean,
 ): void {
   const { process } = processState;
 
@@ -235,7 +235,7 @@ function advanceProcess(
   ) {
     processState.blockedTicksRemaining = ioSetting.length;
     processState.cpuTicksSinceIo = 0;
-    if (returnControlOnBlock) {
+    if (allowOverlap) {
       state.runningIndex = undefined;
     }
   }
@@ -281,7 +281,7 @@ export function runSimulations(
             selectedIndex,
             state,
             tick,
-            policy.isPreemptive || policy.returnControlOnBlock,
+            policy.isPreemptive || policy.config.allowOverlap,
           );
         });
 
@@ -379,16 +379,15 @@ export function getPolicy(name: string): Policy | undefined {
 // Names a policy with its settings, e.g. "Round Robin (Time slice: 2)".
 export function describePolicy(
   policy: Policy,
-  config: Record<string, number>,
+  config: Record<string, ConfigValue>,
   name = policy.name,
 ): string {
-  const settings = policy
-    .getConfigFields()
-    .map(({ key, label }) => `${label}: ${config[key]}`);
-  // Only the non-default choice is named, so most labels stay short.
-  if (!policy.isPreemptive && !policy.returnControlOnBlock) {
-    settings.push("Keeps CPU when blocked");
-  }
+  const settings = policy.getConfigFields().flatMap((field) => {
+    const value = config[field.key];
+    // A toggle is named only while off, so most labels stay short.
+    if (field.kind === "toggle") return value === false ? [field.offLabel] : [];
+    return [`${field.label}: ${value ?? "off"}`];
+  });
   return settings.length > 0 ? `${name} (${settings.join(", ")})` : name;
 }
 
@@ -415,19 +414,8 @@ export function makePolicyInstance<TState, TConfig>(
   policy: Policy<TState, TConfig>,
   id: number,
   config: TConfig = policy.config,
-  returnControlOnBlock?: boolean,
 ): PolicyInstance<TState, TConfig> {
-  const instance = {
-    ...policy,
-    id,
-    config,
-  };
-
-  return instance.isPreemptive
-    ? instance
-    : {
-        ...instance,
-        returnControlOnBlock:
-          returnControlOnBlock ?? instance.returnControlOnBlock,
-      };
+  // A non-preemptive policy's config must still carry `allowOverlap`; it is
+  // one of the policy's declared fields, so the form always supplies it.
+  return { ...policy, id, config } as PolicyInstance<TState, TConfig>;
 }

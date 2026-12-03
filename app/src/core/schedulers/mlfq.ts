@@ -188,16 +188,17 @@ function mlfqScheduler(
   selectedProcessState.ticksUsed += 1;
   state.lastRunningProcessId = decision.selectedProgramId;
 
+  // With an allotment, CPU use counts across yields (OSTEP rule 4). Without
+  // one, a process moves down after using a whole time slice and stays put if
+  // it gives up the CPU first, since its count resets above (rules 4a and 4b).
   const allotment = config.allotmentPerProcess ?? config.timeSlice;
   if (selectedProcessState.ticksUsed >= allotment) {
     selectedProcessState.ticksUsed = 0;
-    if (config.allotmentPerProcess !== undefined) {
-      const nextPriority = Math.max(0, selectedPriority - 1);
-      if (nextPriority !== selectedPriority) {
-        removeFromQueue(selectedQueue, decision.selectedProgramId);
-        selectedProcessState.priority = nextPriority;
-        addToQueue(state.queueStates[nextPriority], decision.selectedProgramId);
-      }
+    const nextPriority = Math.max(0, selectedPriority - 1);
+    if (nextPriority !== selectedPriority) {
+      removeFromQueue(selectedQueue, decision.selectedProgramId);
+      selectedProcessState.priority = nextPriority;
+      addToQueue(state.queueStates[nextPriority], decision.selectedProgramId);
     }
   }
 
@@ -210,7 +211,7 @@ function mlfqScheduler(
 const defaultConfig: MLFQConfig = {
   numberOfQueues: 3,
   timeSlice: 2,
-  // Rest of the config fields will be optional in the future but the frontend needs to provide them for now.
+  // Users can switch these two off, which leaves them undefined.
   allotmentPerProcess: 4,
   priorityBoostInterval: 20,
 };
@@ -227,6 +228,7 @@ export default function mlfqPolicyFactory(
     config: config,
     getConfigFields: () => [
       {
+        kind: "number",
         key: "numberOfQueues",
         label: "Queues",
         description:
@@ -235,6 +237,7 @@ export default function mlfqPolicyFactory(
         max: 5,
       },
       {
+        kind: "number",
         key: "timeSlice",
         label: "Slice",
         description:
@@ -243,20 +246,24 @@ export default function mlfqPolicyFactory(
         max: 20,
       },
       {
+        kind: "number",
         key: "allotmentPerProcess",
         label: "Allotment",
         description:
-          "Maximum number of CPU cycles a process may receive at its current priority before it moves to a lower-priority queue.",
+          "Maximum number of CPU cycles a process may receive at its current priority before it moves to a lower-priority queue. When off, a process moves down after using a whole time slice and keeps its priority if it gives up the CPU first.",
         min: 1,
         max: 20,
+        optional: true,
       },
       {
+        kind: "number",
         key: "priorityBoostInterval",
         label: "Boost interval",
         description:
-          "Number of simulation cycles between priority boosts that return processes to the highest-priority queue.",
+          "Number of simulation cycles between priority boosts that return processes to the highest-priority queue. When off, priorities are never boosted.",
         min: 1,
         max: 100,
+        optional: true,
       },
     ],
     initialState: initialMLFQState,
