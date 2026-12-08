@@ -32,7 +32,7 @@ in API order, joined by program ID. Calculation rules stay in core.
   on the configuration view (NFR-010). A fresh visit starts with a prefilled
   example (FR-019).
 
-## 3. Multiple policy instances and comparison (this change)
+## 3. Multiple policy instances and comparison (done)
 
 - **Instances:** the single policy becomes a list of 1–5 instances (FR-020),
   each with its own policy and settings. Users can add, reorder, and remove
@@ -80,11 +80,40 @@ in API order, joined by program ID. Calculation rules stay in core.
 
 ## 4. Shared playback
 
-Keep one playback position across policy runs. Add pause/resume, stepping,
-restart, jump, and speeds of 1–4 cycles per second. Start paused at cycle zero;
-visually pad completed processes through the longest run without changing core
-histories or statistics. Reveal final results only at the final shared position.
-Switching between timeline and comparison views preserves playback position.
+One playback position is shared by every policy run and by both tabs
+(FR-001, FR-011). It is delivered in four pull requests, each of which leaves
+the app working.
+
+- **Position:** a moment from 0 to the end, the length of the longest run,
+  matching the axis labels. At moment _k_, cycles 0 to _k_ − 1 are shown. A run
+  opens paused at 0 at one cycle per second (FR-005). Playback pauses by itself
+  at the end, and playing from the end starts over. Stepping, seeking, restart,
+  and jumping to the end pause at the new position. Speeds are 1–4 cycles per
+  second. Playback never changes histories or statistics (NFR-003).
+- **State (1, this change):** `playbackReducer` in `core/playback.ts` holds
+  these rules and is unit tested. `usePlayback` in `hooks/` wraps it with a
+  timer that schedules one tick per cycle and exposes stable control callbacks.
+  The state lives in `SimulationView`, which unmounts on Back, so every run
+  starts fresh without extra reset logic.
+- **Controls (2):** a sticky toolbar under the simulation header, shared by both
+  tabs: restart, previous cycle, play/pause, next cycle, jump to end, a slider
+  for seeking, a `Cycle k / end` readout, and a 1×–4× speed selector. Built
+  with CSS modules following Material Design: icon buttons with at least a
+  40px target, play/pause as the one filled button, hover, focus, and pressed
+  state layers, disabled controls at 38% opacity at either end, segmented
+  buttons for speed, and inline Material Symbols icons. Keyboard shortcuts are
+  Space (play/pause), ←/→ (step), and Home/End (restart/jump to end), named in
+  each control's tooltip. A polite live region announces the cycle after a step
+  or seek, but not every tick while playing.
+- **Timelines (3):** the overview and detail grids render cells only before the
+  playhead, while the axis keeps the full length so the size of the run stays
+  visible. The current moment's line and label are highlighted, clicking a
+  moment label seeks there, and the grid scrolls to keep the playhead in view
+  while playing (FR-012), without smooth scrolling under reduced motion.
+  Completed padding stays visual only (FR-017).
+- **Results (4):** until the end is reached, the results tables and the
+  comparison tab show "Results appear when playback finishes" with a Jump to
+  end button (FR-016).
 
 ## 5. Process editing modal
 
@@ -100,6 +129,8 @@ compact summary.
 | `workloadDraft.ts`            | Form state types, the prefilled example, config field labels                                                                                     |
 | `views/ConfigurationView.tsx` | Policy and program editing, Run                                                                                                                  |
 | `core/cpuTimeline.ts`         | `summarizeCpuCycles`, the per-cycle summary for the overview                                                                                     |
+| `core/playback.ts`            | `playbackReducer`, the playback rules                                                                                                            |
+| `hooks/usePlayback.ts`        | Playback state with its timer and controls                                                                                                       |
 | `views/SimulationView.tsx`    | Overview, detail, and comparison for a finished run                                                                                              |
 | `components/`                 | `PolicySettings`, `PolicyTags`, `ProgramEditor`, `NumberField`, `Toggle`, `PolicyOverview`, `ProcessTimeline`, `ResultsTable`, `ComparisonTable` |
 
