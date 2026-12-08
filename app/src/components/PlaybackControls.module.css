@@ -1,0 +1,303 @@
+/*
+ * Follows Material Design: circular icon buttons with state layers, one filled
+ * primary action, a continuous slider, segmented buttons, and plain tooltips.
+ */
+.bar {
+  --on-accent: #fff;
+  --outline: color-mix(in srgb, var(--text) 45%, transparent);
+  --state-hover: 0.08;
+  --state-pressed: 0.12;
+
+  /* Stays in view above the timelines; sticky labels in the grids sit below. */
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  /* Spans the full width of the page inside its side padding. */
+  margin: 0 -32px 24px;
+  padding: 8px 32px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 4px -2px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  .bar {
+    --on-accent: #1f0a33;
+  }
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.iconButton {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--text-h);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+
+  /* State layer: a tint of the content color on hover, focus, and press. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 150ms;
+  }
+
+  &:hover:not(:disabled)::before {
+    opacity: var(--state-hover);
+  }
+
+  &:focus-visible::before,
+  &:active:not(:disabled)::before {
+    opacity: var(--state-pressed);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.38;
+  }
+
+  svg {
+    position: relative;
+  }
+
+  /* Plain tooltip in inverse colors, below the button. */
+  &::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    z-index: 1;
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+    color: var(--bg);
+    background: var(--text-h);
+    border-radius: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%);
+    transition: opacity 100ms;
+  }
+
+  &:hover::after {
+    opacity: 1;
+    transition-delay: 500ms;
+  }
+
+  &:focus-visible::after {
+    opacity: 1;
+  }
+}
+
+/* The one filled button: the main action. */
+.primary {
+  width: 48px;
+  height: 48px;
+  color: var(--on-accent);
+  background: var(--accent);
+
+  &:disabled {
+    color: var(--text-h);
+    background: var(--border);
+  }
+}
+
+/* A continuous slider: a 4px track filled up to a 20px thumb. */
+.slider {
+  --thumb: 20px;
+  /* The fill ends at the thumb's center, which travels one thumb width less than the track. */
+  --fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fraction));
+
+  flex: 1 1 200px;
+  min-width: 160px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  appearance: none;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.38;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      var(--accent) var(--fill),
+      var(--border) var(--fill)
+    );
+  }
+
+  &::-webkit-slider-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((4px - var(--thumb)) / 2);
+    background: var(--accent);
+    border: none;
+    border-radius: 50%;
+    appearance: none;
+    transition: box-shadow 150ms;
+  }
+
+  &::-moz-range-track {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+  }
+
+  &::-moz-range-progress {
+    height: 4px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  &::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    background: var(--accent);
+    border: none;
+    border-radius: 50%;
+    transition: box-shadow 150ms;
+  }
+
+  /* A halo around the thumb is the slider's hover and focus state. */
+  &:hover:not(:disabled)::-webkit-slider-thumb {
+    box-shadow: 0 0 0 8px var(--accent-bg);
+  }
+
+  &:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 10px var(--accent-border);
+  }
+
+  &:hover:not(:disabled)::-moz-range-thumb {
+    box-shadow: 0 0 0 8px var(--accent-bg);
+  }
+
+  &:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 10px var(--accent-border);
+  }
+}
+
+.readout {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.position {
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.segmented {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--outline);
+  border-radius: 18px;
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 48px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-h);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+
+  & + & {
+    border-left: 1px solid var(--outline);
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 150ms;
+  }
+
+  &:hover::before {
+    opacity: var(--state-hover);
+  }
+
+  &:focus-visible::before,
+  &:active::before {
+    opacity: var(--state-pressed);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--accent-bg);
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton::before,
+  .iconButton::after,
+  .segment::before {
+    transition: none;
+  }
+}

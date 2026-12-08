@@ -12,16 +12,45 @@
 /* Centers each label on the line at the left edge of its column. */
 .momentLabel {
   justify-self: start;
-  padding-bottom: 2px;
+  align-self: end;
+  margin-bottom: 2px;
+  padding: 0 4px;
   font-family: var(--mono);
   font-size: 12px;
+  line-height: 18px;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 9px;
   transform: translateX(-50%);
+
+  &:hover {
+    color: var(--text-h);
+    text-decoration: underline;
+  }
+}
+
+/* The moment playback has reached. */
+.currentMoment {
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--accent);
+
+  &:hover {
+    color: var(--bg);
+  }
 }
 
 .momentLine {
   z-index: 0;
   margin-top: -6px;
   border-left: 1px solid var(--border);
+}
+
+/* Drawn over the usual line, centered on the same edge. */
+.playhead {
+  margin-left: -1px;
+  border-left: 3px solid var(--accent);
 }
 
 /* Keeps policy labels beside their rows while the grid scrolls sideways. */

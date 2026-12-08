@@ -10,14 +10,19 @@ export type CpuCycle =
   | { kind: "idle" }
   | { kind: "completed" };
 
+/** How many cycles a run lasts: the length of its longest history. */
+export function runLength(processes: Process[]): number {
+  return Math.max(
+    0,
+    ...processes.map((process) => process.stateHistory.length),
+  );
+}
+
 // Summarizes a run one cycle at a time: the running process, or the blocked ones when none ran.
 // Cycles past the end of the run report completed, so shorter runs pad to a shared length.
 export function summarizeCpuCycles(
   processes: Process[],
-  length = Math.max(
-    0,
-    ...processes.map((process) => process.stateHistory.length),
-  ),
+  length = runLength(processes),
 ): CpuCycle[] {
   return Array.from({ length }, (_, cycle): CpuCycle => {
     const states = processes.map(

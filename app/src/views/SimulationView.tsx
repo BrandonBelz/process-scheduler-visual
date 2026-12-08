@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ComparisonTable from "../components/ComparisonTable";
+import PlaybackControls from "../components/PlaybackControls";
 import PolicyOverview from "../components/PolicyOverview";
 import PolicyTags from "../components/PolicyTags";
 import ProcessTimeline from "../components/ProcessTimeline";
@@ -8,6 +9,8 @@ import type Policy from "../core/types/policy";
 import type Process from "../core/types/process";
 import type { Statistic } from "../core/types/statistic";
 import type { SimulationResult } from "../core/api";
+import { runLength } from "../core/cpuTimeline";
+import { usePlayback, type Playback } from "../hooks/usePlayback";
 import styles from "./SimulationView.module.css";
 
 /** One policy instance's results, labeled for display. */
@@ -44,6 +47,18 @@ export default function SimulationView({ run, onBack }: SimulationViewProps) {
   const processCount = instances[0]?.processes.length ?? 0;
   const policyCount = instances.length;
 
+  // Every policy shares one playback position over the longest run (FR-001).
+  const length = useMemo(
+    () =>
+      Math.max(
+        0,
+        ...instances.map((instance) => runLength(instance.processes)),
+      ),
+    [instances],
+  );
+  // This view unmounts on Back, so every run starts paused at 0 (FR-005).
+  const playback = usePlayback(length);
+
   // A single policy has nothing to compare against, so it always shows in detail.
   const detailInstance =
     policyCount === 1
@@ -77,12 +92,15 @@ export default function SimulationView({ run, onBack }: SimulationViewProps) {
           </div>
         )}
       </header>
+      <PlaybackControls playback={playback} />
 
       {tab === "comparison" ? (
         <ComparisonTable instances={instances} />
       ) : detailInstance ? (
         <PolicyDetail
           instance={detailInstance}
+          length={length}
+          playback={playback}
           onShowAll={
             policyCount > 1 ? () => setSelectedId(undefined) : undefined
           }
@@ -91,10 +109,17 @@ export default function SimulationView({ run, onBack }: SimulationViewProps) {
         <>
           <p className={styles.hint}>
             Each row shows the process running on that policy's CPU, or the
-            blocked processes when nothing can run. Select a policy to see every
-            process.
+            blocked processes when nothing can run. Press play or step through
+            the cycles, and select a policy to see every process.
           </p>
-          <PolicyOverview instances={instances} onSelect={setSelectedId} />
+          <PolicyOverview
+            instances={instances}
+            length={length}
+            position={playback.position}
+            playing={playback.playing}
+            onSeek={playback.seek}
+            onSelect={setSelectedId}
+          />
           <h2>Results</h2>
           {instances.map((instance) => (
             <section key={instance.id} className={styles.results}>
@@ -111,9 +136,14 @@ export default function SimulationView({ run, onBack }: SimulationViewProps) {
 // Every process's states and results for one policy.
 function PolicyDetail({
   instance,
+  length,
+  playback,
   onShowAll,
 }: {
   instance: InstanceRun;
+  /** The shared length of every run, so shorter runs pad as completed. */
+  length: number;
+  playback: Playback;
   /** Omitted when there are no other policies to return to. */
   onShowAll?: () => void;
 }) {
@@ -128,7 +158,13 @@ function PolicyDetail({
         <h2 className={styles.detailTitle}>{instance.title}</h2>
         <PolicyTags policy={instance.policy} />
       </div>
-      <ProcessTimeline processes={instance.processes} />
+      <ProcessTimeline
+        processes={instance.processes}
+        length={length}
+        position={playback.position}
+        playing={playback.playing}
+        onSeek={playback.seek}
+      />
       <h2>Results</h2>
       <ResultsTable statistics={instance.statistics} />
     </>
