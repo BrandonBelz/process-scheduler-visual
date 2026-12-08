@@ -12,9 +12,42 @@
 /* Centers the label on the left edge of its column; the extra 1px is half the grid gap. */
 .momentLabel {
   justify-self: start;
+  align-self: end;
+  margin-bottom: 2px;
+  padding: 0 4px;
   font-family: var(--mono);
   font-size: 12px;
+  line-height: 18px;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 9px;
   transform: translateX(calc(-50% - 1px));
+
+  &:hover {
+    color: var(--text-h);
+    text-decoration: underline;
+  }
+}
+
+/* The moment playback has reached. */
+.currentMoment {
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--accent);
+
+  &:hover {
+    color: var(--bg);
+  }
+}
+
+/* A line in the gap before the playhead's column, through every process. */
+.playhead {
+  justify-self: start;
+  width: 0;
+  margin-left: -2px;
+  border-left: 2px solid var(--accent);
+  pointer-events: none;
 }
 
 /* Keeps process labels beside their rows while the grid scrolls sideways. */

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { makePolicyInstance, runSimulations } from "./api";
-import { summarizeCpuCycles } from "./cpuTimeline";
+import { runLength, summarizeCpuCycles } from "./cpuTimeline";
 import fifoPolicyFactory from "./schedulers/fifo";
 import type Process from "./types/process";
 import { ProcessState } from "./types/processState";
@@ -13,6 +13,21 @@ function makeProcess(id: number, stateHistory: ProcessState[]): Process {
     stateHistory,
   };
 }
+
+describe("runLength", () => {
+  it("should be the length of the longest history", () => {
+    expect(
+      runLength([
+        makeProcess(0, [RUNNING, COMPLETED]),
+        makeProcess(1, [READY, READY, RUNNING]),
+      ]),
+    ).toBe(3);
+  });
+
+  it("should be 0 for a run without processes", () => {
+    expect(runLength([])).toBe(0);
+  });
+});
 
 describe("summarizeCpuCycles", () => {
   it("should report the running process each cycle", () => {

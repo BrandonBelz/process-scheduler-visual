@@ -1,6 +1,7 @@
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { summarizeCpuCycles, type CpuCycle } from "../core/cpuTimeline";
 import type Process from "../core/types/process";
+import { useFollowPlayhead } from "../hooks/useFollowPlayhead";
 import { processFillStyle, processMarkerStyle } from "../utils/processColors";
 import styles from "./PolicyOverview.module.css";
 
@@ -13,20 +14,35 @@ export interface OverviewInstance {
 
 interface PolicyOverviewProps {
   instances: OverviewInstance[];
+  /** Cycles on the shared axis: the longest run. */
+  length: number;
+  /** The playback moment: only cycles before it are shown. */
+  position: number;
+  playing: boolean;
+  onSeek: (moment: number) => void;
   onSelect: (instanceId: number) => void;
 }
 
 // Shows one row per policy with the process on the CPU each cycle, on a shared cycle axis.
 export default function PolicyOverview({
   instances,
+  length: totalCycles,
+  position,
+  playing,
+  onSeek,
   onSelect,
 }: PolicyOverviewProps) {
-  const totalCycles = Math.max(
-    0,
-    ...instances.flatMap(({ processes }) =>
-      processes.map((process) => process.stateHistory.length),
-    ),
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const playheadRef = useRef<HTMLSpanElement>(null);
+  const labelColumnRef = useRef<HTMLSpanElement>(null);
+  useFollowPlayhead(
+    scrollerRef,
+    playheadRef,
+    labelColumnRef,
+    position,
+    playing,
   );
+
   // Labels mark moments between cycles, so N cycles have N + 1 moments.
   const moments = Array.from(
     { length: totalCycles + 1 },
@@ -35,7 +51,7 @@ export default function PolicyOverview({
 
   return (
     <section>
-      <div className={styles.scroller}>
+      <div ref={scrollerRef} className={styles.scroller}>
         <div
           className={styles.grid}
           style={{
@@ -46,23 +62,31 @@ export default function PolicyOverview({
         >
           {/* One backdrop for the whole label column, gaps included, hides the lines behind it. */}
           <span
+            ref={labelColumnRef}
             className={styles.stickyColumn}
             style={{ gridRow: "1 / -1", gridColumn: 1 }}
           />
+          {/* Clicking a moment seeks there; the slider is the keyboard route, so these skip the tab order. */}
           {moments.map((moment) => (
-            <span
+            <button
               key={`label-${moment}`}
-              className={`${styles.momentLabel} ${moment === 0 ? styles.firstMoment : ""}`}
+              type="button"
+              tabIndex={-1}
+              className={`${styles.momentLabel} ${moment === 0 ? styles.firstMoment : ""} ${moment === position ? styles.currentMoment : ""}`}
               style={{ gridRow: 1, gridColumn: moment + 2 }}
+              aria-label={`Go to time ${moment}`}
+              aria-current={moment === position ? "time" : undefined}
+              onClick={() => onSeek(moment)}
             >
               {moment}
-            </span>
+            </button>
           ))}
           {/* A line at every moment runs through all policies so their times line up. */}
           {moments.map((moment) => (
             <span
               key={`line-${moment}`}
-              className={styles.momentLine}
+              ref={moment === position ? playheadRef : undefined}
+              className={`${styles.momentLine} ${moment === position ? styles.playhead : ""}`}
               aria-hidden="true"
               style={{ gridRow: "2 / -1", gridColumn: moment + 2 }}
             />
@@ -72,7 +96,7 @@ export default function PolicyOverview({
               key={instance.id}
               instance={instance}
               row={index + 2}
-              totalCycles={totalCycles}
+              position={position}
               onSelect={() => onSelect(instance.id)}
             />
           ))}
@@ -90,15 +114,16 @@ export default function PolicyOverview({
 function OverviewRow({
   instance,
   row,
-  totalCycles,
+  position,
   onSelect,
 }: {
   instance: OverviewInstance;
   row: number;
-  totalCycles: number;
+  position: number;
   onSelect: () => void;
 }) {
-  const cycles = summarizeCpuCycles(instance.processes, totalCycles);
+  // Only cycles before the playhead; shorter runs pad as completed (FR-017).
+  const cycles = summarizeCpuCycles(instance.processes, position);
 
   return (
     <>
