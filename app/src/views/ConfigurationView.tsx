@@ -121,7 +121,15 @@ export default function ConfigurationView({
                   onEnabledChange={(field, enabled) =>
                     setPolicies(
                       updateItem(policies, draft.key, {
-                        enabled: { ...draft.enabled, [field]: enabled },
+                        enabled: {
+                          ...draft.enabled,
+                          [field]: enabled,
+                          ...(policy.name === "SJF" &&
+                          field === "allowOverlap" &&
+                          !enabled
+                            ? { useTotalTime: true }
+                            : {}),
+                        },
                       }),
                     )
                   }

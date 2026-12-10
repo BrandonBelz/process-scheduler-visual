@@ -353,6 +353,18 @@ describe("policy config fields", () => {
       allowOverlap,
       allowOverlap,
       {
+        key: "useTotalTime",
+        label: "Use total time",
+        description:
+          "Use total remaining execution time instead of the remaining current CPU burst.",
+      },
+      {
+        key: "useTotalTime",
+        label: "Use total time",
+        description:
+          "Use total remaining execution time instead of the remaining current CPU burst.",
+      },
+      {
         key: "timeSlice",
         label: "Slice",
         description:
@@ -391,5 +403,20 @@ describe("policy config fields", () => {
     );
 
     expect(roundRobin?.config).toEqual({ timeSlice: 2 });
+  });
+
+  it("should expose burst-versus-total time toggles for SJF and STCF", () => {
+    const sjf = getPolicies().find((policy) => policy.name === "SJF");
+    const stcf = getPolicies().find((policy) => policy.name === "STCF");
+
+    expect(sjf?.getConfigFields().map(({ key }) => key)).toEqual([
+      "allowOverlap",
+      "useTotalTime",
+    ]);
+    expect(sjf?.config).toEqual({ allowOverlap: true, useTotalTime: false });
+    expect(stcf?.getConfigFields().map(({ key }) => key)).toEqual([
+      "useTotalTime",
+    ]);
+    expect(stcf?.config).toEqual({ useTotalTime: false });
   });
 });
