@@ -903,6 +903,73 @@ describe("integration with SJF", () => {
     expect(p2.stateHistory.at(-1)).toBe(ProcessState.COMPLETED);
   });
 
+  it("should choose by burst time or total time and use total time for burst tie-breaking", () => {
+    const processes: FutureTellingProcessDto[] = [
+      {
+        programId: 1,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 1,
+        remainingExecutionTime: 6,
+      },
+      {
+        programId: 2,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 2,
+        remainingExecutionTime: 3,
+      },
+    ];
+    const context = { tick: 0, canPreempt: false, runningProcessId: undefined };
+
+    const burstPolicy = sjfPolicyFactory();
+    const burstDecision = burstPolicy.scheduler(
+      processes,
+      burstPolicy.initialState(burstPolicy.config),
+      burstPolicy.config,
+      context,
+    );
+    expect(burstDecision.selectedProgramId).toBe(1);
+
+    const totalPolicy = sjfPolicyFactory();
+    const totalDecision = totalPolicy.scheduler(
+      processes,
+      totalPolicy.initialState(totalPolicy.config),
+      { allowOverlap: true, useTotalTime: true },
+      context,
+    );
+    expect(totalDecision.selectedProgramId).toBe(2);
+
+    const tiedProcesses: FutureTellingProcessDto[] = [
+      {
+        programId: 1,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 2,
+        remainingExecutionTime: 5,
+      },
+      {
+        programId: 2,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 2,
+        remainingExecutionTime: 3,
+      },
+    ];
+    const tiedDecision = burstPolicy.scheduler(
+      tiedProcesses,
+      burstPolicy.initialState(burstPolicy.config),
+      burstPolicy.config,
+      context,
+    );
+    expect(tiedDecision.selectedProgramId).toBe(2);
+
+    const noOverlapPolicy = sjfPolicyFactory();
+    const noOverlapDecision = noOverlapPolicy.scheduler(
+      processes,
+      noOverlapPolicy.initialState(noOverlapPolicy.config),
+      { allowOverlap: false, useTotalTime: false },
+      context,
+    );
+    expect(noOverlapDecision.selectedProgramId).toBe(2);
+  });
+
   it("should choose the shortest next CPU burst for SJF jobs, including I/O-aware timing", () => {
     const programs: Program[] = [
       {
@@ -981,6 +1048,63 @@ describe("integration with STCF", () => {
     ).toHaveLength(3);
     expect(p1.stateHistory.at(-1)).toBe(ProcessState.COMPLETED);
     expect(p2.stateHistory.at(-1)).toBe(ProcessState.COMPLETED);
+  });
+
+  it("should support total time and burst tie-breaking", () => {
+    const processes: FutureTellingProcessDto[] = [
+      {
+        programId: 1,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 1,
+        remainingExecutionTime: 6,
+      },
+      {
+        programId: 2,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 2,
+        remainingExecutionTime: 3,
+      },
+    ];
+    const context = { tick: 0, canPreempt: true, runningProcessId: undefined };
+    const policy = stcfPolicyFactory();
+
+    const burstDecision = policy.scheduler(
+      processes,
+      policy.initialState(policy.config),
+      policy.config,
+      context,
+    );
+    expect(burstDecision.selectedProgramId).toBe(1);
+
+    const totalDecision = policy.scheduler(
+      processes,
+      policy.initialState(policy.config),
+      { useTotalTime: true },
+      context,
+    );
+    expect(totalDecision.selectedProgramId).toBe(2);
+
+    const tiedProcesses: FutureTellingProcessDto[] = [
+      {
+        programId: 1,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 2,
+        remainingExecutionTime: 5,
+      },
+      {
+        programId: 2,
+        currentState: ProcessState.READY,
+        remainingBurstTime: 2,
+        remainingExecutionTime: 3,
+      },
+    ];
+    const tiedDecision = policy.scheduler(
+      tiedProcesses,
+      policy.initialState(policy.config),
+      policy.config,
+      context,
+    );
+    expect(tiedDecision.selectedProgramId).toBe(2);
   });
 });
 

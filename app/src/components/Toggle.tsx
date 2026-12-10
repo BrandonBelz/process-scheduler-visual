@@ -5,6 +5,7 @@ interface ToggleProps {
   label: ReactNode;
   description?: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }
 
@@ -13,6 +14,7 @@ export default function Toggle({
   label,
   description,
   checked,
+  disabled = false,
   onChange,
 }: ToggleProps) {
   return (
@@ -20,6 +22,7 @@ export default function Toggle({
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
       {label}

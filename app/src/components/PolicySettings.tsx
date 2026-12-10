@@ -60,7 +60,11 @@ export default function PolicySettings({
         </div>
         {policy.getConfigFields().map((field) => {
           const { key, label, description } = field;
-          const isEnabled = enabled[key] ?? false;
+          const isSjfWithoutOverlap =
+            policy.name === "SJF" &&
+            key === "useTotalTime" &&
+            enabled.allowOverlap === false;
+          const isEnabled = isSjfWithoutOverlap || (enabled[key] ?? false);
           const setEnabled = (value: boolean) => onEnabledChange(key, value);
 
           return field.kind === "toggle" ? (
@@ -69,6 +73,7 @@ export default function PolicySettings({
                 label={label}
                 description={description}
                 checked={isEnabled}
+                disabled={isSjfWithoutOverlap}
                 onChange={setEnabled}
               />
             </div>
