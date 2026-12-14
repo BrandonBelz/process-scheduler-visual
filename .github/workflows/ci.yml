@@ -42,21 +42,14 @@ jobs:
 
       - run: npm run build
 
-  deploy:
-    name: Deploy to GitHub Pages
+  build-pages:
+    name: Build Pages artifact
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ./app
-    permissions:
-      contents: read
-      pages: write # deploy to Pages
-      id-token: write # verify the deploy originates from this workflow
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -73,5 +66,18 @@ jobs:
         with:
           path: app/dist
 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build-pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write # deploy to Pages
+      id-token: write # verify the deploy originates from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
