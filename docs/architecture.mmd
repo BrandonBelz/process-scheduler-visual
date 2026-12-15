@@ -1,50 +1,47 @@
-flowchart TB
-    %% ================= VIEW SHELL =================
-    subgraph ViewLayer["View / Imperative Shell (React)"]
-        direction LR
-        ConfigUI["Configuration & Controls\n• Define Programs (Arrival, Burst, I/O)\n• Policy Selection / Picker"]
-        VisualizerUI["Simulation Visualizer\n• Timeline Charts\n• State Metrics (Ready, Running, Blocked)"]
-    end
-
-    %% ================= PUBLIC CORE API =================
-    subgraph CoreAPI["Core Public API Boundary (api.ts)"]
+flowchart LR
+    subgraph Setup["Configuration + setup"]
         direction TB
-        getPolicies["getAvailablePolicies()\nReturns policy catalog & metadata"]
-        runSim["runSimulations(programs, policies)\nExecutes pure simulation engine"]
+        Catalog["getPolicies()<br/>FIFO · SJF · STCF<br/>Round Robin · MLFQ"]
+        Config["ConfigurationView<br/>Workload + policy settings"]
+        Validate["validateWorkload()"]
+        Instances["makePolicyInstance()<br/>Configured instance per selection"]
+        Catalog -->|Policy choices| Config
+        Config -->|Workload draft| Validate
+        Validate -->|Valid programs + policy configs| Instances
     end
 
-    %% ================= FUNCTIONAL CORE =================
-    subgraph CoreDomain["Functional Model Domain (core/)"]
+    subgraph Core["Simulation core"]
         direction TB
-        subgraph Algorithms["Scheduling Strategies"]
-            SchedPolicies["Pure Scheduler Functions\n(FCFS, Round Robin, SPN, Priority, etc.)"]
-        end
-
-        subgraph Engine["Simulation Engine"]
-            SimLoop["Discrete-Event Loop & State Reducers\n(Advances ticks, transitions process states)"]
-        end
-
-        subgraph DomainData["Domain Data Types"]
-            Types["Data Interfaces (Pure Types)\nProgram • Process • Policy • ProcessState"]
-        end
+        Run["runSimulations()<br/>Same programs; independent run per instance"]
+        Tick["Shared tick loop<br/>Advance processes + record states"]
+        Scheduler["Selected instance scheduler<br/>Choose process + next policy state"]
+        Histories["Per-instance process +<br/>policy-state histories"]
+        Run --> Tick
+        Tick -->|Ready processes + context| Scheduler
+        Scheduler -->|Scheduling decision| Tick
+        Tick --> Histories
     end
 
-    %% Interactions
-    ConfigUI -->|"1. Query policy catalog"| getPolicies
-    getPolicies -.->|"Available Policy metadata"| ConfigUI
+    subgraph Results["Statistics + simulation views"]
+        direction TB
+        Statistics["calculateAllStatistics()<br/>Response + turnaround"]
+        Assemble["Assemble SimulationRun<br/>Instances + histories + statistics"]
+        Playback["Shared playback position<br/>Play · pause · step · seek"]
+        View["SimulationView<br/>Timeline · Comparison · Results"]
+        Statistics --> Assemble
+        Playback -->|Current cycle| View
+        Assemble -->|Prepared run| View
+    end
 
-    ConfigUI -->|"2. Submit inputs (Programs, chosen Policies)"| runSim
-    runSim -->|"Coordinate"| SimLoop
-    SimLoop -->|"Invoke decision fn"| SchedPolicies
-    Engine -.->|"Operates on"| DomainData
+    Setup -->|Programs + policy instances| Core
+    Core -->|Process histories: statistics; policy-state histories: run| Results
 
-    runSim -->|"3. Return immutable results\n(State histories per policy)"| VisualizerUI
+    classDef ui fill:#e8f3f6,stroke:#28728a,stroke-width:2px,color:#173e4b;
+    classDef app fill:#fff1d6,stroke:#b47718,stroke-width:2px,color:#573b10;
+    classDef core fill:#e8f0e2,stroke:#52784c,stroke-width:2px,color:#293d27;
+    classDef data fill:#f4e9e3,stroke:#a85c3d,stroke-width:2px,color:#542f20;
 
-    %% Styling
-    classDef shell fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0369a1;
-    classDef api fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#92400e;
-    classDef core fill:#f3f4f6,stroke:#4b5563,stroke-width:2px,color:#1f2937;
-
-    class ViewLayer shell;
-    class CoreAPI api;
-    class CoreDomain core;
+    class Catalog,Config,Playback,View ui;
+    class Validate,Instances app;
+    class Run,Tick,Scheduler core;
+    class Histories,Statistics,Assemble data;
